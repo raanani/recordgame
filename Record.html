@@ -3,276 +3,283 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Запись партии Отелло</title>
+<title>Запись партии</title>
 <style>
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 12px;
-    font-family: Arial, Helvetica, sans-serif;
-    background: #f4f4f4; color: #111;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .wrap { max-width: 600px; margin: 0 auto; }
-  h1 { font-size: 22px; text-align: center; margin: 4px 0 10px; }
-  #status { text-align: center; font-size: 19px; min-height: 26px; margin-bottom: 8px; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f2f2f2; color: #111; }
+  .wrap { display: flex; gap: 14px; align-items: flex-start; padding: 6px; }
   #board {
     display: grid;
-    grid-template-columns: 1.1em repeat(8, 1fr);
-    grid-template-rows: 1.1em repeat(8, 1fr);
-    width: min(94vw, 560px);
-    margin: 0 auto;
-    user-select: none;
-  }
-  .coord {
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px; color: #444;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: min(96vw, 94vh);
+    height: min(96vw, 94vh);
+    max-width: 780px;
+    max-height: 780px;
+    background: #178a4c;
+    border: 3px solid #0b4d2a;
   }
   .cell {
-    background: #178a4c;
-    border: 1px solid #0b5a30;
-    aspect-ratio: 1 / 1;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; padding: 0;
+    position: relative;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, 0.45);
+    border-radius: 0;
+    background: #1a9a52;
+    cursor: default;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .cell.legal { cursor: pointer; }
+  .cell.last { box-shadow: inset 0 0 0 3px #ffd83d; }
+  .coord {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.8);
+    pointer-events: none;
   }
   .disc {
-    width: 82%; height: 82%; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
+    position: absolute;
+    top: 7%;
+    left: 7%;
+    width: 86%;
+    height: 86%;
+    border-radius: 50%;
     pointer-events: none;
   }
-  .black { background: #111; }
-  .white { background: #fff; border: 1px solid #bbb; }
-  .last::after {
-    content: ""; width: 22%; height: 22%; border-radius: 50%;
-    background: #e33;
-  }
+  .disc.black { background: #111; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45); }
+  .disc.white { background: #fff; border: 1px solid #999; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
   .hint {
-    width: 24%; height: 24%; border-radius: 50%;
-    background: rgba(255,255,255,.45);
+    position: absolute;
+    top: 37%;
+    left: 37%;
+    width: 26%;
+    height: 26%;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.45);
     pointer-events: none;
   }
+  .panel { flex: 1 1 220px; min-width: 200px; padding-top: 2px; }
+  h1 { margin: 4px 0 10px; font-size: 21px; }
+  #status { font-size: 18px; font-weight: bold; margin-bottom: 6px; }
+  #score { font-size: 16px; margin-bottom: 10px; }
   #record {
-    margin: 14px auto 0; padding: 10px;
-    background: #fff; border: 1px solid #ccc; border-radius: 8px;
-    font-family: Consolas, monospace; font-size: 18px;
-    line-height: 1.45; word-break: break-word;
-    min-height: 48px; user-select: text;
+    background: #fff;
+    border: 1px solid #bbb;
+    min-height: 66px;
+    padding: 8px;
+    font-size: 18px;
+    line-height: 1.45;
+    word-wrap: break-word;
   }
-  .buttons {
-    display: flex; flex-wrap: wrap; gap: 8px;
-    justify-content: center; margin-top: 12px;
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  button.action { font-size: 17px; padding: 10px 14px; cursor: pointer; }
+  button.action:disabled { opacity: 0.45; cursor: default; }
+  #message { font-size: 16px; min-height: 22px; }
+  @media (max-aspect-ratio: 1/1) {
+    .wrap { flex-direction: column; }
+    #board { width: 96vw; height: 96vw; }
+    .panel { width: 100%; }
   }
-  button.action {
-    font-size: 17px; padding: 12px 16px;
-    border: 1px solid #888; border-radius: 8px;
-    background: #fff; cursor: pointer;
-  }
-  button.action:active { background: #ddd; }
-  #mail { background: #145dbf; border-color: #145dbf; color: #fff; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Запись партии</h1>
-  <div id="status"></div>
   <div id="board"></div>
-  <div id="record"></div>
-  <div class="buttons">
-    <button class="action" id="undo" type="button">Отменить ход</button>
-    <button class="action" id="copy" type="button">Копировать запись</button>
-    <button class="action" id="mail" type="button">Отправить по почте</button>
-    <button class="action" id="newgame" type="button">Новая партия</button>
+  <div class="panel">
+    <h1>Запись партии</h1>
+    <div id="status"></div>
+    <div id="score"></div>
+    <div id="record"></div>
+    <div class="buttons">
+      <button class="action" id="undo" type="button">&#8592; Назад</button>
+      <button class="action" id="redo" type="button">Вперёд &#8594;</button>
+      <button class="action" id="newGame" type="button">Новая партия</button>
+      <button class="action" id="send" type="button">Отправить email</button>
+    </div>
+    <div id="message"></div>
   </div>
 </div>
-
 <script>
-"use strict";
+(function () {
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var scoreEl = document.getElementById('score');
+  var recordEl = document.getElementById('record');
+  var messageEl = document.getElementById('message');
+  var undoBtn = document.getElementById('undo');
+  var redoBtn = document.getElementById('redo');
+  var cells = [];
+  var board = [];
+  var turn = 1;
+  var moves = [];
+  var history = [];
+  var future = [];
+  var lastMove = -1;
+  var message = '';
+  var letters = 'abcdefgh';
+  var dirs = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+  var i;
 
-/* Если понадобится другой адрес или тема письма, менять здесь. */
-var EMAIL = "leonid.shifman@gmail.com";
-var SUBJECT = "Партия Отелло";
-
-var EMPTY = 0, BLACK = 1, WHITE = 2;
-var DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-var board, turn, moves, history, lastMove, message;
-
-function idx(r, c) { return r * 8 + c; }
-function inside(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
-function other(p) { return p === BLACK ? WHITE : BLACK; }
-function nameOf(r, c) { return "abcdefgh".charAt(c) + (r + 1); }
-
-function flipsFor(b, r, c, p) {
-  if (b[idx(r, c)] !== EMPTY) return [];
-  var all = [];
-  for (var d = 0; d < DIRS.length; d++) {
-    var dr = DIRS[d][0], dc = DIRS[d][1];
-    var line = [], rr = r + dr, cc = c + dc;
-    while (inside(rr, cc) && b[idx(rr, cc)] === other(p)) {
-      line.push(idx(rr, cc));
-      rr += dr; cc += dc;
-    }
-    if (line.length && inside(rr, cc) && b[idx(rr, cc)] === p) {
-      all = all.concat(line);
-    }
+  function notation(index) {
+    return letters.charAt(index % 8) + (Math.floor(index / 8) + 1);
   }
-  return all;
-}
 
-function legalMoves(b, p) {
-  var result = {};
-  for (var r = 0; r < 8; r++) {
-    for (var c = 0; c < 8; c++) {
-      var f = flipsFor(b, r, c, p);
-      if (f.length) result[idx(r, c)] = f;
+  function flipsFor(index, player) {
+    var result = [];
+    var x = index % 8;
+    var y = Math.floor(index / 8);
+    var d, nx, ny, line;
+    if (board[index] !== 0) { return result; }
+    for (d = 0; d < dirs.length; d++) {
+      line = [];
+      nx = x + dirs[d][0];
+      ny = y + dirs[d][1];
+      while (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && board[ny * 8 + nx] === -player) {
+        line.push(ny * 8 + nx);
+        nx += dirs[d][0];
+        ny += dirs[d][1];
+      }
+      if (line.length > 0 && nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && board[ny * 8 + nx] === player) {
+        result = result.concat(line);
+      }
     }
+    return result;
   }
-  return result;
-}
 
-function count(p) {
-  var n = 0;
-  for (var i = 0; i < 64; i++) if (board[i] === p) n++;
-  return n;
-}
+  function legalMoves(player) {
+    var result = [];
+    var j;
+    for (j = 0; j < 64; j++) {
+      if (flipsFor(j, player).length > 0) { result.push(j); }
+    }
+    return result;
+  }
 
-function start() {
-  board = [];
-  for (var i = 0; i < 64; i++) board.push(EMPTY);
-  board[idx(3, 3)] = WHITE;  /* d4 */
-  board[idx(3, 4)] = BLACK;  /* e4 */
-  board[idx(4, 3)] = BLACK;  /* d5 */
-  board[idx(4, 4)] = WHITE;  /* e5 */
-  turn = BLACK;
-  moves = [];
-  history = [];
-  lastMove = -1;
-  message = "";
-  render();
-}
+  function snapshot() {
+    return {
+      board: board.slice(),
+      turn: turn,
+      moves: moves.slice(),
+      lastMove: lastMove,
+      message: message
+    };
+  }
 
-function play(r, c) {
-  if (!turn) return;
-  var legal = legalMoves(board, turn);
-  var flips = legal[idx(r, c)];
-  if (!flips) return;
+  function restore(state) {
+    board = state.board.slice();
+    turn = state.turn;
+    moves = state.moves.slice();
+    lastMove = state.lastMove;
+    message = state.message;
+    render();
+  }
 
-  history.push({
-    board: board.slice(), turn: turn,
-    moves: moves.slice(), lastMove: lastMove
+  function render() {
+    var legal = turn === 0 ? [] : legalMoves(turn);
+    var black = 0;
+    var white = 0;
+    var j;
+    for (j = 0; j < 64; j++) {
+      if (board[j] === 1) { black++; }
+      if (board[j] === -1) { white++; }
+      cells[j].className = 'cell' +
+        (legal.indexOf(j) >= 0 ? ' legal' : '') +
+        (j === lastMove ? ' last' : '');
+      cells[j].innerHTML = '<span class="coord">' + notation(j) + '</span>' +
+        (board[j] === 1 ? '<span class="disc black"></span>' :
+         board[j] === -1 ? '<span class="disc white"></span>' :
+         legal.indexOf(j) >= 0 ? '<span class="hint"></span>' : '');
+    }
+    statusEl.textContent = turn === 0 ? 'Партия закончена' :
+      turn === 1 ? 'Ход чёрных' : 'Ход белых';
+    scoreEl.textContent = 'Чёрные: ' + black + '   Белые: ' + white;
+    recordEl.textContent = moves.join(' ');
+    messageEl.textContent = message;
+    undoBtn.disabled = history.length === 0;
+    redoBtn.disabled = future.length === 0;
+  }
+
+  function makeMove(index) {
+    var flips;
+    var opponent;
+    if (turn === 0) { return; }
+    flips = flipsFor(index, turn);
+    if (flips.length === 0) { return; }
+    history.push(snapshot());
+    future = [];
+    board[index] = turn;
+    for (i = 0; i < flips.length; i++) { board[flips[i]] = turn; }
+    moves.push(notation(index));
+    lastMove = index;
+    opponent = -turn;
+    if (legalMoves(opponent).length > 0) {
+      turn = opponent;
+      message = '';
+    } else if (legalMoves(turn).length > 0) {
+      message = opponent === 1 ? 'Чёрные пропускают ход.' : 'Белые пропускают ход.';
+    } else {
+      turn = 0;
+      message = '';
+    }
+    render();
+  }
+
+  function init() {
+    board = [];
+    for (i = 0; i < 64; i++) { board.push(0); }
+    board[27] = -1;
+    board[28] = 1;
+    board[35] = 1;
+    board[36] = -1;
+    turn = 1;
+    moves = [];
+    history = [];
+    future = [];
+    lastMove = -1;
+    message = '';
+    render();
+  }
+
+  for (i = 0; i < 64; i++) {
+    (function (index) {
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      cell.setAttribute('aria-label', notation(index));
+      cell.addEventListener('click', function () { makeMove(index); });
+      boardEl.appendChild(cell);
+      cells.push(cell);
+    })(i);
+  }
+
+  undoBtn.addEventListener('click', function () {
+    if (history.length === 0) { return; }
+    future.push(snapshot());
+    restore(history.pop());
   });
 
-  board[idx(r, c)] = turn;
-  for (var i = 0; i < flips.length; i++) board[flips[i]] = turn;
-  moves.push(nameOf(r, c));
-  lastMove = idx(r, c);
+  redoBtn.addEventListener('click', function () {
+    if (future.length === 0) { return; }
+    history.push(snapshot());
+    restore(future.pop());
+  });
 
-  var next = other(turn);
-  if (Object.keys(legalMoves(board, next)).length) {
-    turn = next;
-    message = "";
-  } else if (Object.keys(legalMoves(board, turn)).length) {
-    message = (next === BLACK ? "У чёрных нет хода, пас. " : "У белых нет хода, пас. ");
-    /* ход остаётся у того же игрока, пас в запись не пишется */
-  } else {
-    turn = 0;
-    message = "Партия окончена. ";
-  }
-  render();
-}
+  document.getElementById('newGame').addEventListener('click', function () {
+    if (moves.length > 0 && !window.confirm('Начать новую партию? Текущая запись будет стёрта.')) { return; }
+    init();
+  });
 
-function render() {
-  var legal = turn ? legalMoves(board, turn) : {};
-  var status = document.getElementById("status");
-  var score = "Чёрные: " + count(BLACK) + ", белые: " + count(WHITE);
-  if (turn === BLACK) status.textContent = message + "Ход чёрных. " + score;
-  else if (turn === WHITE) status.textContent = message + "Ход белых. " + score;
-  else status.textContent = message + score;
+  document.getElementById('send').addEventListener('click', function () {
+    window.location.href = 'mailto:leonid.shifman@gmail.com' +
+      '?subject=' + encodeURIComponent('Reversatile') +
+      '&body=' + encodeURIComponent(moves.join(' '));
+  });
 
-  var el = document.getElementById("board");
-  el.innerHTML = "";
-
-  el.appendChild(coord(""));
-  for (var c = 0; c < 8; c++) el.appendChild(coord("abcdefgh".charAt(c)));
-
-  for (var r = 0; r < 8; r++) {
-    el.appendChild(coord(String(r + 1)));
-    for (var cc = 0; cc < 8; cc++) {
-      (function (r, c) {
-        var cell = document.createElement("button");
-        cell.type = "button";
-        cell.className = "cell";
-        cell.setAttribute("aria-label", nameOf(r, c));
-        var v = board[idx(r, c)];
-        if (v !== EMPTY) {
-          var disc = document.createElement("div");
-          disc.className = "disc " + (v === BLACK ? "black" : "white");
-          if (idx(r, c) === lastMove) disc.className += " last";
-          cell.appendChild(disc);
-        } else if (legal[idx(r, c)]) {
-          var hint = document.createElement("div");
-          hint.className = "hint";
-          cell.appendChild(hint);
-        }
-        cell.onclick = function () { play(r, c); };
-        el.appendChild(cell);
-      })(r, cc);
-    }
-  }
-
-  document.getElementById("record").textContent = moves.join(" ");
-}
-
-function coord(text) {
-  var d = document.createElement("div");
-  d.className = "coord";
-  d.textContent = text;
-  return d;
-}
-
-document.getElementById("undo").onclick = function () {
-  var prev = history.pop();
-  if (!prev) return;
-  board = prev.board;
-  turn = prev.turn;
-  moves = prev.moves;
-  lastMove = prev.lastMove;
-  message = "";
-  render();
-};
-
-document.getElementById("newgame").onclick = function () {
-  if (moves.length && !confirm("Начать новую партию? Текущая запись пропадёт.")) return;
-  start();
-};
-
-document.getElementById("copy").onclick = function () {
-  var text = moves.join(" ");
-  if (!text) return;
-  function done() { alert("Запись скопирована:\n" + text); }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done, function () { fallback(); });
-  } else {
-    fallback();
-  }
-  function fallback() {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); } catch (e) {}
-    document.body.removeChild(ta);
-    done();
-  }
-};
-
-document.getElementById("mail").onclick = function () {
-  var text = moves.join(" ");
-  if (!text) { alert("Сначала введите хотя бы один ход."); return; }
-  window.location.href = "mailto:" + EMAIL +
-    "?subject=" + encodeURIComponent(SUBJECT) +
-    "&body=" + encodeURIComponent(text);
-};
-
-start();
+  init();
+})();
 </script>
 </body>
 </html>
