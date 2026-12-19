@@ -32,14 +32,6 @@
   }
   .cell.legal { cursor: pointer; }
   .cell.last { box-shadow: inset 0 0 0 3px #ffd83d; }
-  .coord {
-    position: absolute;
-    top: 2px;
-    left: 3px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.8);
-    pointer-events: none;
-  }
   .disc {
     position: absolute;
     top: 7%;
@@ -188,7 +180,7 @@
       cells[j].className = 'cell' +
         (legal.indexOf(j) >= 0 ? ' legal' : '') +
         (j === lastMove ? ' last' : '');
-      cells[j].innerHTML = '<span class="coord">' + notation(j) + '</span>' +
+      cells[j].innerHTML =
         (board[j] === 1 ? '<span class="disc black"></span>' :
          board[j] === -1 ? '<span class="disc white"></span>' :
          legal.indexOf(j) >= 0 ? '<span class="hint"></span>' : '');
