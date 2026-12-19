@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запись партии Отелло</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f4f4f4; color: #111;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  h1 { font-size: 22px; text-align: center; margin: 4px 0 10px; }
+  #status { text-align: center; font-size: 19px; min-height: 26px; margin-bottom: 8px; }
+  #board {
+    display: grid;
+    grid-template-columns: 1.1em repeat(8, 1fr);
+    grid-template-rows: 1.1em repeat(8, 1fr);
+    width: min(94vw, 560px);
+    margin: 0 auto;
+    user-select: none;
+  }
+  .coord {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: #444;
+  }
+  .cell {
+    background: #178a4c;
+    border: 1px solid #0b5a30;
+    aspect-ratio: 1 / 1;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0;
+  }
+  .disc {
+    width: 82%; height: 82%; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .black { background: #111; }
+  .white { background: #fff; border: 1px solid #bbb; }
+  .last::after {
+    content: ""; width: 22%; height: 22%; border-radius: 50%;
+    background: #e33;
+  }
+  .hint {
+    width: 24%; height: 24%; border-radius: 50%;
+    background: rgba(255,255,255,.45);
+    pointer-events: none;
+  }
+  #record {
+    margin: 14px auto 0; padding: 10px;
+    background: #fff; border: 1px solid #ccc; border-radius: 8px;
+    font-family: Consolas, monospace; font-size: 18px;
+    line-height: 1.45; word-break: break-word;
+    min-height: 48px; user-select: text;
+  }
+  .buttons {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-top: 12px;
+  }
+  button.action {
+    font-size: 17px; padding: 12px 16px;
+    border: 1px solid #888; border-radius: 8px;
+    background: #fff; cursor: pointer;
+  }
+  button.action:active { background: #ddd; }
+  #mail { background: #145dbf; border-color: #145dbf; color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Запись партии</h1>
+  <div id="status"></div>
+  <div id="board"></div>
+  <div id="record"></div>
+  <div class="buttons">
+    <button class="action" id="undo" type="button">Отменить ход</button>
+    <button class="action" id="copy" type="button">Копировать запись</button>
+    <button class="action" id="mail" type="button">Отправить по почте</button>
+    <button class="action" id="newgame" type="button">Новая партия</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* Если понадобится другой адрес или тема письма, менять здесь. */
+var EMAIL = "leonid.shifman@gmail.com";
+var SUBJECT = "Партия Отелло";
+
+var EMPTY = 0, BLACK = 1, WHITE = 2;
+var DIRS = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+var board, turn, moves, history, lastMove, message;
+
+function idx(r, c) { return r * 8 + c; }
+function inside(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+function other(p) { return p === BLACK ? WHITE : BLACK; }
+function nameOf(r, c) { return "abcdefgh".charAt(c) + (r + 1); }
+
+function flipsFor(b, r, c, p) {
+  if (b[idx(r, c)] !== EMPTY) return [];
+  var all = [];
+  for (var d = 0; d < DIRS.length; d++) {
+    var dr = DIRS[d][0], dc = DIRS[d][1];
+    var line = [], rr = r + dr, cc = c + dc;
+    while (inside(rr, cc) && b[idx(rr, cc)] === other(p)) {
+      line.push(idx(rr, cc));
+      rr += dr; cc += dc;
+    }
+    if (line.length && inside(rr, cc) && b[idx(rr, cc)] === p) {
+      all = all.concat(line);
+    }
+  }
+  return all;
+}
+
+function legalMoves(b, p) {
+  var result = {};
+  for (var r = 0; r < 8; r++) {
+    for (var c = 0; c < 8; c++) {
+      var f = flipsFor(b, r, c, p);
+      if (f.length) result[idx(r, c)] = f;
+    }
+  }
+  return result;
+}
+
+function count(p) {
+  var n = 0;
+  for (var i = 0; i < 64; i++) if (board[i] === p) n++;
+  return n;
+}
+
+function start() {
+  board = [];
+  for (var i = 0; i < 64; i++) board.push(EMPTY);
+  board[idx(3, 3)] = WHITE;  /* d4 */
+  board[idx(3, 4)] = BLACK;  /* e4 */
+  board[idx(4, 3)] = BLACK;  /* d5 */
+  board[idx(4, 4)] = WHITE;  /* e5 */
+  turn = BLACK;
+  moves = [];
+  history = [];
+  lastMove = -1;
+  message = "";
+  render();
+}
+
+function play(r, c) {
+  if (!turn) return;
+  var legal = legalMoves(board, turn);
+  var flips = legal[idx(r, c)];
+  if (!flips) return;
+
+  history.push({
+    board: board.slice(), turn: turn,
+    moves: moves.slice(), lastMove: lastMove
+  });
+
+  board[idx(r, c)] = turn;
+  for (var i = 0; i < flips.length; i++) board[flips[i]] = turn;
+  moves.push(nameOf(r, c));
+  lastMove = idx(r, c);
+
+  var next = other(turn);
+  if (Object.keys(legalMoves(board, next)).length) {
+    turn = next;
+    message = "";
+  } else if (Object.keys(legalMoves(board, turn)).length) {
+    message = (next === BLACK ? "У чёрных нет хода, пас. " : "У белых нет хода, пас. ");
+    /* ход остаётся у того же игрока, пас в запись не пишется */
+  } else {
+    turn = 0;
+    message = "Партия окончена. ";
+  }
+  render();
+}
+
+function render() {
+  var legal = turn ? legalMoves(board, turn) : {};
+  var status = document.getElementById("status");
+  var score = "Чёрные: " + count(BLACK) + ", белые: " + count(WHITE);
+  if (turn === BLACK) status.textContent = message + "Ход чёрных. " + score;
+  else if (turn === WHITE) status.textContent = message + "Ход белых. " + score;
+  else status.textContent = message + score;
+
+  var el = document.getElementById("board");
+  el.innerHTML = "";
+
+  el.appendChild(coord(""));
+  for (var c = 0; c < 8; c++) el.appendChild(coord("abcdefgh".charAt(c)));
+
+  for (var r = 0; r < 8; r++) {
+    el.appendChild(coord(String(r + 1)));
+    for (var cc = 0; cc < 8; cc++) {
+      (function (r, c) {
+        var cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cell";
+        cell.setAttribute("aria-label", nameOf(r, c));
+        var v = board[idx(r, c)];
+        if (v !== EMPTY) {
+          var disc = document.createElement("div");
+          disc.className = "disc " + (v === BLACK ? "black" : "white");
+          if (idx(r, c) === lastMove) disc.className += " last";
+          cell.appendChild(disc);
+        } else if (legal[idx(r, c)]) {
+          var hint = document.createElement("div");
+          hint.className = "hint";
+          cell.appendChild(hint);
+        }
+        cell.onclick = function () { play(r, c); };
+        el.appendChild(cell);
+      })(r, cc);
+    }
+  }
+
+  document.getElementById("record").textContent = moves.join(" ");
+}
+
+function coord(text) {
+  var d = document.createElement("div");
+  d.className = "coord";
+  d.textContent = text;
+  return d;
+}
+
+document.getElementById("undo").onclick = function () {
+  var prev = history.pop();
+  if (!prev) return;
+  board = prev.board;
+  turn = prev.turn;
+  moves = prev.moves;
+  lastMove = prev.lastMove;
+  message = "";
+  render();
+};
+
+document.getElementById("newgame").onclick = function () {
+  if (moves.length && !confirm("Начать новую партию? Текущая запись пропадёт.")) return;
+  start();
+};
+
+document.getElementById("copy").onclick = function () {
+  var text = moves.join(" ");
+  if (!text) return;
+  function done() { alert("Запись скопирована:\n" + text); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+  } else {
+    fallback();
+  }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+};
+
+document.getElementById("mail").onclick = function () {
+  var text = moves.join(" ");
+  if (!text) { alert("Сначала введите хотя бы один ход."); return; }
+  window.location.href = "mailto:" + EMAIL +
+    "?subject=" + encodeURIComponent(SUBJECT) +
+    "&body=" + encodeURIComponent(text);
+};
+
+start();
+</script>
+</body>
+</html>
